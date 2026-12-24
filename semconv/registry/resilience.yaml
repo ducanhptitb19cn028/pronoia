@@ -1,0 +1,38 @@
+# Proposed attributes for resilience mechanisms (status: development).
+# OpenTelemetry has no semantic convention for circuit-breaker state or degraded (fallback)
+# responses; Pronoia reads these names by default, and every name can be remapped in config.
+# Written in the OpenTelemetry Weaver registry format; validate with `weaver registry check`
+# before publishing (not yet done).
+groups:
+  - id: registry.resilience
+    type: attribute_group
+    display_name: Resilience Attributes
+    brief: State of the resilience mechanism that handled a call.
+    attributes:
+      - id: resilience.degraded
+        type: boolean
+        stability: development
+        brief: True when the response was produced by a fallback instead of the guarded dependency.
+        examples: [true]
+      - id: resilience.circuit_breaker.name
+        type: string
+        stability: development
+        brief: Name of the circuit breaker guarding the call.
+        examples: ["rag"]
+      - id: resilience.circuit_breaker.state
+        type:
+          members:
+            - {id: closed, value: "closed", stability: development, brief: Calls are permitted and recorded.}
+            - {id: open, value: "open", stability: development, brief: Calls are rejected without being attempted.}
+            - {id: half_open, value: "half_open", stability: development, brief: A limited number of trial calls are permitted.}
+        stability: development
+        brief: State of the circuit breaker when the call was admitted.
+        examples: ["open"]
+      - id: resilience.failure_mode
+        type:
+          members:
+            - {id: fail_open, value: "fail_open", stability: development, brief: Failures are served by a fallback with a success status.}
+            - {id: fail_closed, value: "fail_closed", stability: development, brief: Failures are surfaced to the caller.}
+        stability: development
+        brief: Policy applied when the guarded dependency fails.
+        examples: ["fail_open"]

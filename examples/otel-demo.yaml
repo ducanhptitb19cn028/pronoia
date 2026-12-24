@@ -1,0 +1,46 @@
+# Pronoia configuration for the OpenTelemetry Demo's AI agent (compose.agent.yaml), a
+# third-party application: only declarations, no code. Verified on recorded runs of the demo's
+# main branch (commit 312df1f, December 2026), with the agent replaying its recorded LLM
+# answers, so no model or API key is needed.
+#
+# The demo's aiSlowResponse flag (flagd) delays each LLM call by 5 or 10 s; a request makes
+# two calls. aiRunawayAgent only changes the agent's system prompt, which recorded answers
+# ignore. The demo declares no noise source and no breaker, so the audit reports risks and
+# model gaps but no floor, and the resilience-aware predictor is not part of the ladder.
+#
+# Record the Collector's input with its file exporter and audit afterwards:
+#   pronoia audit --config otel-demo.yaml runs/rep1 runs/rep2 runs/rep3 --out report.json
+# The demo exports span metrics only about every 60 s, so with window_s: 30 the metric tiers
+# are often empty; window_s: 130 covers two exports.
+
+classes:
+  attributes: [http.method, http.route]    # the agent's FastAPI server span (older HTTP conventions)
+
+modes:
+  - mode: rejected
+    when: [{scope: root, attribute: http.status_code, op: gte, value: 500}]
+  - mode: timeout
+    when: [{scope: any, attribute: error.type, op: contains, value: timeout}]
+  - mode: normal
+
+tiers:
+  window_s: 30                   # the demo exports span metrics every ~60 s: see pronoia-otel-demo-w130.yaml
+  visibility_delay_s: 5
+  levels:
+    - name: T0                   # the agent's own request spans, as the Collector's span-metrics connector
+                                 # counts them (the agent exports no HTTP server histogram)
+      metrics:
+        - {name_regex: 'traces\.span\.metrics\.duration_(count|sum)', labels: {service.name: agent, span.name: POST /prompt}}
+    - name: T1                   # every service's HTTP and RPC histograms, and the span-metrics connector
+      metrics:
+        - {name_regex: '(http|rpc)\.(server|client)\.(request\.)?duration_(count|sum)'}
+        - {name_regex: 'traces\.span\.metrics\.duration_(count|sum)'}
+    - name: T2                   # traces: per-hop durations and errors of recent requests
+      trace_hops: true
+    - name: T3                   # GenAI semantic conventions on the agent's spans
+      span_attributes: [gen_ai.usage.output_tokens, gen_ai.usage.input_tokens, gen_ai.response.finish_reasons]
+
+live:
+  refit_every_s: 60
+  history_s: 1800
+  audit_window_s: 300

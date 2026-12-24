@@ -1,0 +1,21 @@
+# A generic starting point: classes by method + route, modes from HTTP status and the proposed
+# resilience.degraded attribute, three tiers. Add `noise:` (for an exact floor) and
+# `resilience:` (for the resilience-aware predictor) when your system has them; see
+# docs/configuration.md and examples/.
+classes:
+  attributes: [http.request.method, http.route]
+tiers:
+  window_s: 30
+  visibility_delay_s: 5
+  levels:
+    - name: T0
+      metrics:
+        - {name_regex: 'http\.server\.request\.duration_(count|sum)'}
+    - name: T2
+      trace_hops: true
+    - name: T3
+      span_attributes: [resilience.degraded, resilience.circuit_breaker.state, gen_ai.usage.output_tokens]
+live:
+  refit_every_s: 60
+  history_s: 1800
+  audit_window_s: 300

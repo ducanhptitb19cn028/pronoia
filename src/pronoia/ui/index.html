@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pronoia · predictability dashboard</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="logo.svg" alt="" width="34" height="34">
+      <div>
+        <div class="name">Pronoia</div>
+        <div class="tag">AI-driven observability · behaviour prediction · predictability audit</div>
+      </div>
+    </div>
+    <div class="status">
+      <span id="mode" class="badge live"><i></i><b>connecting</b></span>
+      <span id="clock" class="clock">--:--:--</span>
+      <span id="version" class="chip">v-</span>
+      <label class="btn" title="Show an offline audit report (pronoia audit --out report.json)">
+        <input id="report-file" type="file" accept="application/json,.json" hidden>
+        Open report…
+      </label>
+      <button id="back-live" class="btn ghost" hidden>Back to live</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis" id="kpis"></section>
+
+    <section class="grid">
+      <article class="card span8" id="audit-card">
+        <header>
+          <div>
+            <h2>Predictability audit</h2>
+            <p class="sub" id="audit-sub">How far each predictor is from the best achievable prediction, tier by tier.</p>
+          </div>
+          <nav class="seg" id="targets"></nav>
+        </header>
+        <div id="decomp" class="chart"></div>
+        <div class="legend" id="decomp-legend"></div>
+        <div class="table-wrap"><table class="ladder" id="ladder"></table></div>
+      </article>
+
+      <article class="card span4" id="pred-card">
+        <header>
+          <div>
+            <h2>Live predictions</h2>
+            <p class="sub">The behaviour of a request admitted now, per class.</p>
+          </div>
+        </header>
+        <div id="predictions" class="predictions"></div>
+      </article>
+
+      <article class="card span8" id="trend-card">
+        <header>
+          <div>
+            <h2>Efficiency over time</h2>
+            <p class="sub">η of the best predictor on each tier, over the sliding audit window (0 = per-class marginal, 1 = floor).</p>
+          </div>
+        </header>
+        <div id="trend" class="chart"></div>
+      </article>
+
+      <article class="card span4" id="yield-card">
+        <header>
+          <div>
+            <h2>Information yield</h2>
+            <p class="sub" id="yield-sub">Loss removed per extra kB of telemetry, per tier.</p>
+          </div>
+        </header>
+        <div id="yield" class="chart"></div>
+      </article>
+
+      <article class="card span12" id="traffic-card">
+        <header>
+          <div>
+            <h2 id="traffic-title">Traffic by mode</h2>
+            <p class="sub" id="traffic-sub">Requests whose behaviour was extracted, per class and mode.</p>
+          </div>
+        </header>
+        <div id="traffic"></div>
+      </article>
+    </section>
+  </main>
+
+  <footer id="footer"></footer>
+  <script src="app.js"></script>
+</body>
+</html>

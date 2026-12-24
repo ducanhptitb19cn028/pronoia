@@ -1,0 +1,56 @@
+# Pronoia configuration for the ERP AI-hybrid testbed (known-noise arm: LLM_URL -> mock-llm).
+# Paths are relative to this file. VERIFY the metric and span names against one pilot run
+# (GET /v1/behaviours, or inspect the recorded OTLP files) before a measured campaign.
+
+classes:
+  attributes: [http.request.method, http.route]     # root span = api-gateway server span
+
+# Default mode rules apply (5xx/429 -> rejected, error.type~timeout -> timeout,
+# resilience.degraded=true -> degraded). llm-gateway must emit resilience.degraded on its
+# server span for fail-open degradation to be visible (testbed work item).
+
+outcome_from_mode: true          # mock-llm extraction is deterministic: A' is wrong iff degraded
+
+tiers:
+  window_s: 30
+  visibility_delay_s: 5          # OTel batch span processor default
+  levels:
+    - name: T0                   # edge only
+      metrics:
+        - {name_regex: 'http\.server\.request\.duration_(count|sum)', labels: {service.name: api-gateway}}
+    - name: T1                   # every service's RED + runtime metrics
+      metrics:
+        - {name_regex: 'http\.server\.request\.duration_(count|sum)'}
+        - {name_regex: 'jvm\.(cpu\.recent_utilization|thread\.count|memory\.used)'}
+        - {name_regex: 'kafka.*lag.*'}
+    - name: T2                   # traces
+      trace_hops: true
+    - name: T3                   # AI gateway semantics
+      span_attributes: [resilience.degraded, resilience.circuit_breaker.state, llm.output_tokens, rag.retrieved_count]
+
+noise:
+  - span: {service: mock-llm, kind: server}
+    # MOCK_LLM_P50_MS=800, MOCK_LLM_SIGMA=0.6, MOCK_LLM_TOKENS_PER_SEC=40 (set per campaign)
+    latency: {family: lognormal, median_s: 0.8, sigma: 0.6, per_output_token_s: 0.025}
+    output_tokens_attribute: gen_ai.usage.output_tokens
+    defaults: {output_tokens: 64}    # mock-llm emits min(max_tokens, 64) outside plan mode
+    failure_rate_key: error_rate     # written to ground_truth.jsonl by the chaos scheduler
+    extra_latency_key: extra_latency_s
+
+resilience:
+  entry: {service: llm-gateway, kind: server}
+  guarded_call: {service: llm-gateway, kind: client, attributes: {server.address: rag-service}}
+  failure_mode: ${AI_FAILURE_MODE:fail_open}
+  timeout_s: 10                      # AI_TIMEOUT_MS
+  breaker:
+    import: resilience4j
+    file: ../../services/llm-gateway/src/main/resources/application.yml
+    instance: rag
+
+replicates:
+  attribute: pronoia.probe.group     # set on probe requests by the load generator (k6 header -> span attribute)
+
+live:
+  refit_every_s: 60
+  history_s: 1800
+  audit_window_s: 300

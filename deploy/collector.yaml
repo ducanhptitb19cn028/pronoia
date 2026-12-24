@@ -1,0 +1,26 @@
+receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: 0.0.0.0:4317}
+      http: {endpoint: 0.0.0.0:4318}
+
+processors:
+  batch: {}
+
+exporters:
+  otlphttp/pronoia:
+    endpoint: http://pronoia:4318
+    encoding: json
+    tls: {insecure: true}
+  # Keep your existing exporters (Tempo, Prometheus, ...) alongside this one.
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/pronoia]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/pronoia]

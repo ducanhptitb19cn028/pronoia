@@ -1,0 +1,23 @@
+# Add Pronoia to an existing OpenTelemetry Collector (contrib distribution).
+# Merge these blocks into your Collector configuration; keep your existing exporters.
+
+exporters:
+  # Online: forward to a running `pronoia serve`.
+  otlphttp/pronoia:
+    endpoint: http://pronoia:4318
+    encoding: json            # JSON ingest needs no extra dependency in Pronoia
+    tls:
+      insecure: true
+
+  # Offline: record the run for `pronoia audit` (no work for Pronoia during the run).
+  file/pronoia-traces:
+    path: /var/lib/pronoia/run/traces/traces.jsonl
+  file/pronoia-metrics:
+    path: /var/lib/pronoia/run/metrics/metrics.jsonl
+
+service:
+  pipelines:
+    traces:
+      exporters: [otlp/tempo, otlphttp/pronoia]        # or file/pronoia-traces
+    metrics:
+      exporters: [prometheus, otlphttp/pronoia]        # or file/pronoia-metrics
